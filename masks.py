@@ -11,6 +11,7 @@ Accepted mask inputs (all the size of the depth image):
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Optional
 
 import cv2
 import numpy as np
@@ -98,6 +99,32 @@ def split_components(mask: np.ndarray, label: str = "obstacle", min_area_px: int
     return [Detection(label, lab == i) for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= min_area_px]
 
 
+def split_by_depth(mask: np.ndarray, depth: np.ndarray, jump: float, min_area_px: int = 30,
+                   label: str = "obstacle", group: Optional[int] = None) -> list[Detection]:
+    """Cut one mask into pieces of consistent height: union-find over 4-neighbours inside the
+    mask, joining two pixels when both have valid depth and their depth differs by less than
+    `jump` (metres). Pieces under min_area_px are dropped. No labels or fixed sizes involved."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    m = np.asarray(mask, bool) & np.isfinite(depth) & (depth > 0)
+    idx = np.full(m.shape, -1, np.int64)
+    n = int(m.sum())
+    if n == 0:
+        return []
+    idx[m] = np.arange(n)
+    rows, cols = [], []
+    for a, b in (((slice(None), slice(None, -1)), (slice(None), slice(1, None))),     # right neighbour
+                 ((slice(None, -1), slice(None)), (slice(1, None), slice(None)))):    # down neighbour
+        ok = m[a] & m[b] & (np.abs(depth[a] - depth[b]) < jump)
+        rows.append(idx[a][ok]); cols.append(idx[b][ok])
+    r, c = np.concatenate(rows), np.concatenate(cols)
+    _, lab = connected_components(coo_matrix((np.ones(len(r), np.int8), (r, c)), shape=(n, n)), directed=False)
+    labels = np.full(m.shape, -1, np.int64)
+    labels[m] = lab
+    sizes = np.bincount(lab)
+    return [Detection(label, labels == i, 1.0, group) for i in np.flatnonzero(sizes >= min_area_px)]
+
+
 def _is_single_mask(x) -> bool:
     if isinstance(x, (str, Path, Image.Image)):
         return True
@@ -105,10 +132,14 @@ def _is_single_mask(x) -> bool:
 
 
 def target_and_obstacles(target, obstacles, min_area_px: int = 30, dedup_iou: float = 0.7,
-                         clean: bool = True) -> list[Detection]:
+                         clean: bool = True, depth: Optional[np.ndarray] = None,
+                         depth_jump: Optional[float] = None) -> list[Detection]:
     """[target, obstacle_0, obstacle_1, ...]. The target keeps every pixel it claims; obstacles
     lose their overlap with it (and with each other: smaller wins). A single 2D obstacle mask
-    is split into its connected blobs, since separate objects have separate heights."""
+    is split into its connected blobs, since separate objects have separate heights. If `depth`
+    and `depth_jump` are given, each blob is split again by depth (split_by_depth), so a union
+    mask covering several heights becomes one piece per height, all in group 0. Lists, stacks
+    and paths are never split."""
     t = load_mask(target)
     t = clean_mask(t) if clean else t
     if obstacles is None:
@@ -119,6 +150,9 @@ def target_and_obstacles(target, obstacles, min_area_px: int = 30, dedup_iou: fl
         obs = as_detections(obstacles)
     if clean:
         obs = [Detection(d.label, clean_mask(d.mask), d.score) for d in obs]
+    if depth is not None and depth_jump is not None and obstacles is not None and _is_single_mask(obstacles):
+        d_ = np.asarray(depth, np.float32)
+        obs = [p for d in obs for p in split_by_depth(d.mask & ~t, d_, depth_jump, min_area_px, group=0)]
     obs = [d for d in obs if _iou(d.mask, t) < dedup_iou]          # the target given twice
     obs.sort(key=lambda d: int(d.mask.sum()))
     taken = t.copy()

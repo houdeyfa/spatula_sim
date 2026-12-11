@@ -221,7 +221,9 @@ class SpatulaGripSim:
               depth: Union[np.ndarray, str, Path],
               camera: Union[tuple, list, np.ndarray, dict, str, Path, Camera],
               rgb: Union[np.ndarray, Image.Image, str, Path, None] = None,
-              out_dir: Union[str, Path, None] = None) -> SimResult:
+              out_dir: Union[str, Path, None] = None,
+              accept_multi_depth: bool = True,
+              depth_jump: Optional[float] = None) -> SimResult:
         """One target mask, everything else is an obstacle.
 
         target    : np.ndarray (H, W) bool or uint8 0/255 (or PIL image / PNG path): the object to pick
@@ -230,10 +232,18 @@ class SpatulaGripSim:
         depth     : np.ndarray (H, W) float, metres (camera z), aligned with the masks; or .npy path
         camera    : (fx, fy, cx, cy), np.ndarray (3, 3), dict / camera.json path (+ optional camera_pose 4x4)
         rgb       : optional np.ndarray (H, W, 3) uint8, only for the saved overlay
+        accept_multi_depth : only when obstacles is ONE (H, W) mask. True: each connected blob is
+                    split again by depth (4-neighbours joined while depth changes by < depth_jump,
+                    default min_height), and every piece is its own prism, with its bottom at
+                    least the deepest top among the pieces (normally the floor). A loose crop
+                    "around the target minus the target" then keeps a taller neighbour instead of
+                    collapsing to the floor's median height. False: one prism per blob (as before).
         Returns a SimResult; result.target is the GraspResult (yaw_deg, status, clearance ...).
         """
         cam, depth = Camera.from_any(camera), load_depth(depth, self.depth_scale)
-        dets = target_and_obstacles(target, obstacles, self.min_area_px, self.dedup_iou, self.clean)
+        jump = (self.min_height if depth_jump is None else depth_jump) if accept_multi_depth else None
+        dets = target_and_obstacles(target, obstacles, self.min_area_px, self.dedup_iou, self.clean,
+                                    depth=depth if accept_multi_depth else None, depth_jump=jump)
         parts = extrude_detections(dets, depth, cam, self.band_px, self.bottom_pct, self.to_table,
                                    min_height=self.min_height)
         if not parts or parts[0].name != "target":

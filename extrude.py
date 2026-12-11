@@ -76,19 +76,29 @@ def footprint(poly):
 
 def extrude_detections(dets: list[Detection], depth: np.ndarray, cam: Camera, band_px=6,
                        bottom_pct=75.0, to_table=False, simplify_px=0.5, min_height=0.002) -> list[Part]:
-    """Parts flatter than min_height (default 2 mm) are dropped: they are mask fragments lying
-    flush with their surroundings, not objects."""
+    """One prism per detection. Bottom = the surface just outside the mask; for pieces of one
+    union mask (same Detection.group) it is at least the deepest top in that group. Parts flatter
+    than min_height (default 2 mm) are then dropped: fragments flush with their surroundings."""
     depth = np.asarray(depth, np.float32)
     if dets and dets[0].mask.shape != depth.shape:
         raise ValueError(f"mask {dets[0].mask.shape} and depth {depth.shape} differ: "
                          "RGB and depth must be captured together and aligned")
     union = np.logical_or.reduce([d.mask for d in dets]) if dets else np.zeros(depth.shape, bool)
     table_z = float(np.median(depth[~union & _valid(depth)])) if to_table else None
+    # pieces of one union mask (Detection.group): a piece's surroundings may be another piece of a
+    # different height, or more of itself (a wall), so its bottom is also pushed down to the
+    # deepest top in its group, normally the floor the union covers
+    floor = {}
+    for d in dets:
+        if d.group is not None and (d.mask & _valid(depth)).sum() >= 10:
+            floor[d.group] = max(floor.get(d.group, -np.inf), top_bottom(d.mask, depth, union, 0, bottom_pct, 0.0)[0])
     parts, counts = [], {}
     for d in dets:
         if (d.mask & _valid(depth)).sum() < 10:
             continue
         z_top, z_bot = top_bottom(d.mask, depth, union & ~d.mask, band_px, bottom_pct, table_z)
+        if d.group is not None:
+            z_bot = max(z_bot, floor[d.group])
         poly = mask_polygon(d.mask, z_top, cam, simplify_px)
         if poly is None or poly.is_empty or poly.area <= 0:
             continue

@@ -37,6 +37,14 @@ g.center_world                 # np.ndarray (3,) or None (needs camera_pose in K
 ```
 All masks and the depth must be the same H x W. The target keeps pixels it shares with an obstacle.
 
+A single union obstacle mask may cover several heights, e.g. "a crop around the target minus the target".
+With `accept_multi_depth=True` (default) each connected blob is split again wherever depth jumps by at least
+`depth_jump` (default `min_height`, 2 mm); every piece becomes its own prism, with its bottom at least the deepest
+top among the pieces (normally the floor). `accept_multi_depth=False` gives one prism per blob at its median
+height, as before. Lists, stacks and paths are never split.
+
+Tests: `python -m pytest -q tests`
+
 Several labelled objects at once:
 
 ```python

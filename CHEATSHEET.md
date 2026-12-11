@@ -7,7 +7,7 @@ parallel gripper, from a **top-down** depth image + segmentation masks. CPU only
 | arg | type |
 |---|---|
 | `target` | `np.ndarray (H, W)` bool or uint8 0/255 (also PIL image or PNG path) |
-| `obstacles` | `list[np.ndarray (H, W)]`, or `np.ndarray (N, H, W)`, or one `np.ndarray (H, W)` union mask, or list of PNG paths, or `None` |
+| `obstacles` | `list[np.ndarray (H, W)]`, or `np.ndarray (N, H, W)`, or one `np.ndarray (H, W)` union mask, or list of PNG paths, or `None`. A single union mask may cover several heights (e.g. a crop around the target minus the target): it is split by depth into one prism per height (`accept_multi_depth=True`, default) |
 | `depth` | `np.ndarray (H, W)` float, **metres** (camera z), or `.npy` path. Millimetres -> `SpatulaGripSim(depth_scale=0.001)` |
 | `K` | `(fx, fy, cx, cy)` tuple, or `np.ndarray (3, 3)`, or dict / `camera.json` with optional `camera_pose` (4x4 camera->world) for world outputs |
 
@@ -16,6 +16,8 @@ parallel gripper, from a **top-down** depth image + segmentation masks. CPU only
 from spatula_sim import SpatulaGripSim, SpatulaGripper
 sim = SpatulaGripSim()                                  # gripper defaults below
 res = sim.grasp(target, obstacles, depth, K)            # out_dir="runs/x" to save meshes/csv/glb
+# union mask only: accept_multi_depth=True (default) splits it where depth jumps by >= depth_jump
+# (default min_height = 2 mm); False = one prism per connected blob, at its median height
 g = res.target
 g.status          # 'valid' | 'tight' | 'collides' | 'too_wide'
 g.yaw_deg         # best yaw, image plane, 0-180, from image +x (right) toward +y (down)
@@ -39,4 +41,4 @@ Shell: `python -m spatula_sim depth.npy camera.json --target-mask t.png --obstac
 
 ## Limits
 Camera must look roughly straight down. Objects are extruded prisms (no overhangs). Only masked
-things are obstacles. Static check of the open gripper; no physics, no closing simulation.
+things are obstacles: a loose union mask around the target is fine, it is split by depth. Static check of the open gripper; no physics, no closing simulation.

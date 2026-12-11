@@ -81,6 +81,7 @@ class Detection:
     label: str
     mask: np.ndarray
     score: float = 1.0
+    group: Optional[int] = None     # pieces cut from one union mask share a group (see split_by_depth)
 
 
 @dataclass
