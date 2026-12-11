@@ -21,6 +21,7 @@ g.status          # 'valid' | 'tight' | 'collides' | 'too_wide'
 g.yaw_deg         # best yaw, image plane, 0-180, from image +x (right) toward +y (down)
 g.best_yaw_world_deg, g.center_world   # only if K has camera_pose
 g.center_cam      # grasp point (x, y, plate-tip z), camera frame, metres
+g.best.score      # max over yaws: clearance mm if free, -overlap % if colliding, -101 if too wide
 g.best.clearance, g.best.overlap, g.best.opening, g.best.hits
 g.valid_yaws      # every acceptable yaw
 g.to_dict()       # JSON-ready, includes all yaw rows

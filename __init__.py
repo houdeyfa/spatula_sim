@@ -16,7 +16,7 @@ from .types import Camera, Detection, GraspResult, Part, SpatulaGripper, YawRow
 
 __all__ = ["SpatulaGripSim", "SimResult", "SpatulaGripper", "Camera", "Detection", "Part", "GraspResult",
            "YawRow", "cheatsheet", "as_detections", "target_and_obstacles", "clean_detections", "load_rgb", "load_depth", "load_mask"]
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 
 def cheatsheet() -> None:

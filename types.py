@@ -124,9 +124,22 @@ class YawRow:
     opening: float                  # needed distance between the inner faces
     valid: bool                     # no collision, clearance >= margin, opening <= max_opening
     plates: list = field(default_factory=list)   # two 4x4 plate poses (camera frame)
+    fits: bool = True               # opening <= max_opening
+
+    @property
+    def score(self) -> float:
+        """One number per yaw, higher is better; the best yaw is the max score.
+          collision-free : clearance in mm (>= 0; capped at 1000 = nothing nearby)
+          colliding      : -(percent of plate volume inside other parts) - 0.01   (in (-100.01, 0))
+          too wide       : -101 (opening > max_opening)"""
+        if not self.fits:
+            return -101.0
+        if self.collide:
+            return -100.0 * self.overlap - 0.01
+        return 1000.0 * self.clearance
 
     def to_dict(self):
-        return {"yaw_deg": self.yaw_deg, "valid": self.valid, "collide": self.collide, "hits": self.hits,
+        return {"yaw_deg": self.yaw_deg, "score": round(self.score, 3), "valid": self.valid, "collide": self.collide, "hits": self.hits,
                 "clearance_m": round(self.clearance, 5), "overlap_frac": round(self.overlap, 4),
                 "opening_m": round(self.opening, 5),
                 "plates": [np.round(p, 6).tolist() for p in self.plates]}
@@ -170,6 +183,7 @@ class GraspResult:
         b = self.best
         s = f"GraspResult({self.target!r}, status={self.status!r}"
         if b is not None:
+            s += f", score={b.score:.2f}"
             cl = "nothing nearby" if b.clearance >= 1.0 else f"{b.clearance*1000:.1f} mm"
             s += (f", yaw={b.yaw_deg:g} deg, clearance={cl}, "
                   f"overlap={b.overlap*100:.1f} %, opening={b.opening*1000:.1f} mm")

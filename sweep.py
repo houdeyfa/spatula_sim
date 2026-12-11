@@ -79,7 +79,7 @@ def sweep_target(parts: list[Part], target: Part, gripper: SpatulaGripper, step_
         rows.append(YawRow(yaw_deg=float(yaw), collide=collide, hits=sorted(hits), clearance=clearance,
                            overlap=inside / total, opening=float(opening),
                            valid=bool(not collide and clearance >= g.margin and opening <= g.max_opening),
-                           plates=poses))
+                           plates=poses, fits=bool(opening <= g.max_opening)))
     status, best = pick_best(rows, g)
     res = GraspResult(target=target.name, status=status, best=best, rows=rows, tip_z=float(tip),
                       center_cam=np.array([c[0], c[1], tip]))
@@ -93,14 +93,11 @@ def sweep_target(parts: list[Part], target: Part, gripper: SpatulaGripper, step_
 
 
 def pick_best(rows: list[YawRow], g: SpatulaGripper):
-    """The least-colliding yaw (see GraspResult for the status meanings)."""
-    fits = [r for r in rows if r.opening <= g.max_opening]
-    if not fits:
-        return "too_wide", min(rows, key=lambda r: r.opening)
-    valid = [r for r in fits if r.valid]
-    if valid:
-        return "valid", max(valid, key=lambda r: (r.clearance, -r.opening))
-    free = [r for r in fits if not r.collide]
-    if free:
-        return "tight", max(free, key=lambda r: (r.clearance, -r.opening))
-    return "collides", min(fits, key=lambda r: (r.overlap, len(r.hits), r.opening))
+    """Best = max score (see YawRow.score); ties go to the smaller opening.
+    Status: valid (clearance >= margin) > tight (collision-free) > collides; too_wide if nothing fits."""
+    best = max(rows, key=lambda r: (r.score, -r.opening))
+    if not best.fits:
+        return "too_wide", best
+    if best.valid:
+        return "valid", best
+    return ("tight" if not best.collide else "collides"), best

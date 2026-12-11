@@ -128,9 +128,9 @@ class SimResult:
             (d / "sweep.json").write_text(json.dumps(g.to_dict(), indent=2))
             with open(d / "sweep.csv", "w", newline="") as fh:
                 w = csv.writer(fh)
-                w.writerow(["yaw_deg", "valid", "collide", "hits", "clearance_mm", "overlap_pct", "opening_mm"])
+                w.writerow(["yaw_deg", "score", "valid", "collide", "hits", "clearance_mm", "overlap_pct", "opening_mm"])
                 for r in g.rows:
-                    w.writerow([r.yaw_deg, r.valid, r.collide, "|".join(r.hits), round(r.clearance * 1000, 2),
+                    w.writerow([r.yaw_deg, round(r.score, 3), r.valid, r.collide, "|".join(r.hits), round(r.clearance * 1000, 2),
                                 round(r.overlap * 100, 1), round(r.opening * 1000, 1)])
             if g.best is not None:
                 self.scene(name).export(d / "best.glb")
