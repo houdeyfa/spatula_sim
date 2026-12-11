@@ -9,7 +9,8 @@ segmentation model, no GPU, no physics engine. Bring the masks from your own age
     pip install --user git+https://github.com/houdeyfa/spatula_sim.git      # any Python >= 3.9, no env needed
     python -m spatula_sim cheatsheet                                         # short guide for agents
 
-For development: `pip install -e .` from a clone.
+On Ubuntu 22.04's stock pip (22.0) the install silently registers as `UNKNOWN`: run
+`python3 -m pip install --user -U pip` first. For development: `pip install -e .` from a clone.
 
 ## Use
 
