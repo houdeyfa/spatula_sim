@@ -26,6 +26,9 @@ def main(argv=None):
     p.add_argument("depth"); p.add_argument("camera")
     p.add_argument("--target-mask", help="mask PNG of the one object to grasp")
     p.add_argument("--obstacle", action="append", help="obstacle mask PNG (repeatable; one union PNG is fine)")
+    p.add_argument("--no-multi-depth", action="store_true",
+                   help="one union --obstacle PNG: one prism per blob instead of splitting it by depth")
+    p.add_argument("--depth-jump", type=float, help="depth step (m) that splits a union mask; default min height")
     p.add_argument("--mask", action="append", help="labelled mask PNG, one per object (repeatable)")
     p.add_argument("--target", action="append", help="with --mask: part(s) to sweep; default all")
     p.add_argument("--image", help="RGB image, only for the saved overlay")
@@ -46,7 +49,9 @@ def main(argv=None):
                        gap=a.gap, margin=a.margin, grasp_frac=a.grasp_frac)
     sim = SpatulaGripSim(gripper=g, step_deg=a.step, depth_scale=a.depth_scale, verbose=not a.json)
     if a.target_mask:
-        res = sim.grasp(a.target_mask, a.obstacle, a.depth, cam, rgb=a.image, out_dir=a.out)
+        obs = a.obstacle[0] if a.obstacle and len(a.obstacle) == 1 else a.obstacle   # one PNG = a union mask
+        res = sim.grasp(a.target_mask, obs, a.depth, cam, rgb=a.image, out_dir=a.out,
+                        accept_multi_depth=not a.no_multi_depth, depth_jump=a.depth_jump)
     else:
         res = sim.run(a.mask, a.depth, cam, rgb=a.image, targets=a.target, out_dir=a.out)
     if a.json:

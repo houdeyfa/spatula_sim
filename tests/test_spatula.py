@@ -112,3 +112,22 @@ def test_too_wide():
     sim = SpatulaGripSim(gripper=SpatulaGripper(max_opening=0.010))
     g = sim.grasp(TARGET, None, base_depth(), K).target
     assert g.status == "too_wide"
+
+
+def test_cli_single_union_png(tmp_path):
+    from PIL import Image
+    from spatula_sim.__main__ import main
+    import json, contextlib, io
+    d = scene(NEIGHBOUR)
+    np.save(tmp_path / "depth.npy", d)
+    Image.fromarray(TARGET.astype(np.uint8) * 255).save(tmp_path / "t.png")
+    Image.fromarray(crop_minus_target().astype(np.uint8) * 255).save(tmp_path / "o.png")
+    out = {}
+    for flag in ([], ["--no-multi-depth"]):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            main([str(tmp_path / "depth.npy"), ",".join(map(str, K)), "--target-mask", str(tmp_path / "t.png"),
+                  "--obstacle", str(tmp_path / "o.png"), "--json", *flag])
+        out[bool(flag)] = json.loads(buf.getvalue())["target"]
+    assert out[False]["best_yaw_deg"] == 90.0 and len(out[False]["valid_yaws_deg"]) == 11
+    assert len(out[True]["valid_yaws_deg"]) == 36
