@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "spatula-sim"
+version = "0.3.0"
+readme = "README.md"
+license = { text = "MIT" }
+description = "Masks + top-camera depth -> extruded parts -> double-spatula gripper yaw sweep"
+requires-python = ">=3.9"
+dependencies = [
+  "numpy", "scipy", "pillow", "opencv-python-headless", "trimesh", "shapely>=2", "mapbox-earcut",
+  "python-fcl", "rtree",
+]
+
+[tool.setuptools]
+packages = ["spatula_sim"]
+package-dir = { "spatula_sim" = "." }
+
+[tool.setuptools.package-data]
+spatula_sim = ["CHEATSHEET.md"]
