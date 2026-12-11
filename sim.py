@@ -215,13 +215,21 @@ class SpatulaGripSim:
             res.save(out_dir)
         return res
 
-    def grasp(self, target, obstacles, depth, camera, rgb=None,
+    def grasp(self,
+              target: Union[np.ndarray, Image.Image, str, Path],
+              obstacles: Union[list, np.ndarray, str, Path, None],
+              depth: Union[np.ndarray, str, Path],
+              camera: Union[tuple, list, np.ndarray, dict, str, Path, Camera],
+              rgb: Union[np.ndarray, Image.Image, str, Path, None] = None,
               out_dir: Union[str, Path, None] = None) -> SimResult:
         """One target mask, everything else is an obstacle.
 
-        target    : HxW mask (array, PIL or PNG path) of the object to pick
-        obstacles : other masks: list / NxHxW stack / label image / dict, or ONE union mask
-                    (split into connected blobs, each extruded with its own height), or None
+        target    : np.ndarray (H, W) bool or uint8 0/255 (or PIL image / PNG path): the object to pick
+        obstacles : list[np.ndarray (H, W)], np.ndarray (N, H, W), ONE np.ndarray (H, W) union mask
+                    (split into connected blobs, each with its own height), list of PNG paths, or None
+        depth     : np.ndarray (H, W) float, metres (camera z), aligned with the masks; or .npy path
+        camera    : (fx, fy, cx, cy), np.ndarray (3, 3), dict / camera.json path (+ optional camera_pose 4x4)
+        rgb       : optional np.ndarray (H, W, 3) uint8, only for the saved overlay
         Returns a SimResult; result.target is the GraspResult (yaw_deg, status, clearance ...).
         """
         cam, depth = Camera.from_any(camera), load_depth(depth, self.depth_scale)
