@@ -17,14 +17,25 @@ On Ubuntu 22.04's stock pip (22.0) the install silently registers as `UNKNOWN`: 
 One target, everything else an obstacle:
 
 ```python
+import numpy as np
 from spatula_sim import SpatulaGripSim
 
 sim = SpatulaGripSim()
-res = sim.grasp(target_mask, obstacle_masks, depth, K, out_dir="runs/x")
-res.target.yaw_deg      # least-collision yaw;  res.target.status, .best.clearance, .center_world ...
+res = sim.grasp(
+    target_mask,      # np.ndarray (H, W), bool or uint8 0/255  -- or a PIL image / PNG path
+    obstacle_masks,   # list[np.ndarray (H, W)]                  -- or np.ndarray (N, H, W),
+                      #   or ONE np.ndarray (H, W) union mask (split into blobs), or a list of PNG paths, or None
+    depth,            # np.ndarray (H, W) float, metres (camera z), aligned with the masks  -- or a .npy path
+    K,                # (fx, fy, cx, cy) tuple, or np.ndarray (3, 3), or dict / camera.json path
+    out_dir="runs/x", # optional: save meshes, sweep.csv, best.glb
+)
+g = res.target                 # GraspResult
+g.yaw_deg                      # float: least-collision yaw, degrees, image plane, [0, 180)
+g.status                       # str: 'valid' | 'tight' | 'collides' | 'too_wide'
+g.best.clearance               # float, metres
+g.center_world                 # np.ndarray (3,) or None (needs camera_pose in K dict)
 ```
-`obstacle_masks` can be a list, an NxHxW stack, a label image, or ONE union mask (it is split into
-connected blobs so each gets its own height). The target keeps pixels it shares with an obstacle.
+All masks and the depth must be the same H x W. The target keeps pixels it shares with an obstacle.
 
 Several labelled objects at once:
 

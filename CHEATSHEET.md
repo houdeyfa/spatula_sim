@@ -4,10 +4,12 @@ Picks the gripper yaw with the least collision for one object, for a two-plate (
 parallel gripper, from a **top-down** depth image + segmentation masks. CPU only, ~0.5 s per target.
 
 ## Inputs (all the same H x W, aligned)
-- `target`: bool/uint8 mask (array, PIL, or PNG path) of the object to pick
-- `obstacles`: list of masks, NxHxW stack, label image, ONE union mask, or `None`
-- `depth`: metric depth in **metres** (camera z), array or `.npy` path. Millimetres -> `SpatulaGripSim(depth_scale=0.001)`
-- `K`: `(fx, fy, cx, cy)`, 3x3 matrix, dict, or `camera.json`. Add `camera_pose` (4x4 camera->world) to get world outputs.
+| arg | type |
+|---|---|
+| `target` | `np.ndarray (H, W)` bool or uint8 0/255 (also PIL image or PNG path) |
+| `obstacles` | `list[np.ndarray (H, W)]`, or `np.ndarray (N, H, W)`, or one `np.ndarray (H, W)` union mask, or list of PNG paths, or `None` |
+| `depth` | `np.ndarray (H, W)` float, **metres** (camera z), or `.npy` path. Millimetres -> `SpatulaGripSim(depth_scale=0.001)` |
+| `K` | `(fx, fy, cx, cy)` tuple, or `np.ndarray (3, 3)`, or dict / `camera.json` with optional `camera_pose` (4x4 camera->world) for world outputs |
 
 ## Call
 ```python
